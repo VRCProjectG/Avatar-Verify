@@ -1,0 +1,14 @@
+﻿{
+    "version":  "0.1.0-dev",
+    "name":  "com.projectg.avatar-verify",
+    "vpmDependencies":  {
+                            "com.vrchat.worlds":  "\u003e=3.7.0"
+                        },
+    "description":  "Standalone VRChat UdonSharp avatar limits checker (Triangles, Materials, VRAM), built-in HUD, local sound, and custom event hooks.",
+    "unity":  "2022.3",
+    "author":  {
+                   "name":  "projectG",
+                   "url":  "https://projectg-vrc.com/vcc"
+               },
+    "displayName":  "Avatar Verify (By projectG)"
+}
