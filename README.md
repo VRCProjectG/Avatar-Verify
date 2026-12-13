@@ -79,9 +79,9 @@ You can wire scripts directly from the **Events** tab in `Tools → projectG →
 | Default Event Name | Fired When |
 |---|---|
 | `OnAvatarVerifyChecking` | A scan starts. |
-| `OnAvatarVerifyPass` | Avatar passes limits, is bypassed, or checks are off. |
+| `OnAvatarVerifyPass` | Avatar passes limits, is bypassed, or the system is disabled. |
 | `OnAvatarVerifyOverLimit` | Avatar exceeds one or more configured limits. |
-| `OnAvatarVerifyUnable` | Avatar could not be measured reliably. |
+| `OnAvatarVerifyUnable` | No result arrived within the timeout; the cause is unknown. |
 | `OnAvatarVerifyChecksOff` | All metric checks are disabled. |
 | `OnAvatarVerifyResult` | Fired on **every** result state change (Any Result). |
 
@@ -153,6 +153,7 @@ public class MyAvatarVerifyListener : UdonSharpBehaviour
 - **Requirements:** Unity `2022.3 LTS` and VRChat Worlds SDK (`com.vrchat.worlds >= 3.7.0`) with UdonSharp and TextMeshPro Essentials.
 - **Approximate Estimates:** Triangle, material, and VRAM numbers are approximate measurements, not official VRChat SDK performance ranks and not proof of player identity. Do not rely on them as the sole basis for moderation.
 - **Single Scanner Per Scene:** Place only one `AvatarVerifyScanner` instance in a scene.
+- **Testing:** Control events and simulated result delivery have been checked in Unity Play Mode. End-to-end behaviour in VRChat and installation in a clean VCC project remain unverified.
 
 ---
 
