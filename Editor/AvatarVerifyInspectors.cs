@@ -1765,6 +1765,81 @@ namespace ProjectG.AvatarVerify
             return next;
         }
 
+        public static void DrawSlimUpdateBanner(string latestVersion, out bool updateClicked, out bool dismissClicked)
+        {
+            EnsureStyles();
+            updateClicked = false;
+            dismissClicked = false;
+            Rect bar = GUILayoutUtility.GetRect(1f, 36f, GUILayout.ExpandWidth(true));
+            Color bg = new Color(0.11f, 0.11f, 0.13f, 1f);
+            Color border = new Color(0.98f, 0.75f, 0.14f, 0.45f);
+            if (Event.current.type == EventType.Repaint)
+                DrawRoundedRect(bar, bg, border, 8f);
+
+            const string btnLabel = "Update in VCC";
+            var prevWhiteSize = btnWhiteTextStyle.fontSize;
+            btnWhiteTextStyle.fontSize = 11;
+            float btnW = Mathf.Max(98f, btnWhiteTextStyle.CalcSize(new GUIContent(btnLabel)).x + 18f);
+            btnWhiteTextStyle.fontSize = prevWhiteSize;
+
+            float closeW = 22f;
+            float rightPad = 8f;
+            Rect closeRect = new Rect(bar.xMax - rightPad - closeW, bar.y + 7f, closeW, 22f);
+            Rect btnRect = new Rect(closeRect.x - 6f - btnW, bar.y + 6f, btnW, 24f);
+
+            float textLeft = bar.x + 12f;
+            float textW = Mathf.Max(0f, btnRect.x - textLeft - 8f);
+
+            var prevTitleSize = cardTitleStyle.fontSize;
+            var prevRich = cardTitleStyle.richText;
+            var prevWrap = cardTitleStyle.wordWrap;
+            var prevAlign = cardTitleStyle.alignment;
+            cardTitleStyle.fontSize = 12;
+            cardTitleStyle.richText = true;
+            cardTitleStyle.wordWrap = false;
+            cardTitleStyle.alignment = TextAnchor.MiddleLeft;
+            GUI.Label(new Rect(textLeft, bar.y, textW, bar.height),
+                "<color=#FBBF24>●</color>  Update <b>" + latestVersion + "</b> available", cardTitleStyle);
+            cardTitleStyle.fontSize = prevTitleSize;
+            cardTitleStyle.richText = prevRich;
+            cardTitleStyle.wordWrap = prevWrap;
+            cardTitleStyle.alignment = prevAlign;
+
+            Event e = Event.current;
+            bool btnHover = btnRect.Contains(e.mousePosition);
+            DrawRoundedRect(btnRect, btnHover ? ColWhiteHover : ColWhite, ColWhite, 6f);
+            btnWhiteTextStyle.fontSize = 11;
+            GUI.Label(btnRect, btnLabel, btnWhiteTextStyle);
+            btnWhiteTextStyle.fontSize = prevWhiteSize;
+            EditorGUIUtility.AddCursorRect(btnRect, MouseCursor.Link);
+
+            var prevDarkSize = btnDarkTextStyle.fontSize;
+            var prevBtnColor = btnDarkTextStyle.normal.textColor;
+            bool closeHover = closeRect.Contains(e.mousePosition);
+            if (closeHover && e.type == EventType.Repaint)
+                DrawRoundedRect(closeRect, new Color(0.20f, 0.20f, 0.24f, 1f), new Color(0.34f, 0.34f, 0.40f, 1f), 5f);
+            btnDarkTextStyle.fontSize = 12;
+            btnDarkTextStyle.normal.textColor = closeHover ? ColWhite : new Color(0.62f, 0.62f, 0.68f, 1f);
+            GUI.Label(closeRect, "×", btnDarkTextStyle);
+            btnDarkTextStyle.normal.textColor = prevBtnColor;
+            btnDarkTextStyle.fontSize = prevDarkSize;
+            EditorGUIUtility.AddCursorRect(closeRect, MouseCursor.Link);
+
+            if (e.type == EventType.MouseDown && e.button == 0)
+            {
+                if (btnRect.Contains(e.mousePosition))
+                {
+                    e.Use();
+                    updateClicked = true;
+                }
+                else if (closeRect.Contains(e.mousePosition))
+                {
+                    e.Use();
+                    dismissClicked = true;
+                }
+            }
+        }
+
         public static void DrawBottomPendingBar(string detailText, string applyLabel, bool canApply, out bool applyClicked, out bool revertClicked)
         {
             EnsureStyles();
@@ -2273,10 +2348,16 @@ namespace ProjectG.AvatarVerify
             serializedObject.Update();
             EditorGUILayout.Space(4f);
 
+            AvatarVerifyGui.DrawSubHeader("Avatar Verify");
+            if (AvatarVerifyGui.DrawActionRow("Control Panel", "Configure verification, HUD, sound and events", "Open", true))
+                ProjectGAvatarVerifyControlPanel.ShowWindow();
+            EditorGUILayout.Space(6f);
+            AvatarVerifyGui.DrawSubHeader("Scanner settings");
+
             string limitsBadge = scanner.systemEnabled
                 ? $"{scanner.limit:N0} tris · {scanner.verifyMaterialLimit} mats · {scanner.verifyVramLimitMB:0} MB"
                 : "STARTS OFF (Pass all)";
-            showLimits = AvatarVerifyGui.DrawAccordionHeader("01", "AVATAR LIMITS", limitsBadge, showLimits);
+            showLimits = AvatarVerifyGui.DrawAccordionHeader("01", "Avatar Limits", limitsBadge, showLimits);
             if (showLimits)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2296,7 +2377,7 @@ namespace ProjectG.AvatarVerify
             string hudBadge = scanner.showBuiltInHud
                 ? $"ON · {scanner.verifyHudDistance:0.00}m · Pass {scanner.verifyPassDisplaySeconds:0.#}s"
                 : "OFF (Events only)";
-            showHud = AvatarVerifyGui.DrawAccordionHeader("02", "VERIFY HUD", hudBadge, showHud);
+            showHud = AvatarVerifyGui.DrawAccordionHeader("02", "Verify HUD", hudBadge, showHud);
             if (showHud)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2310,7 +2391,7 @@ namespace ProjectG.AvatarVerify
             string soundBadge = scanner.verifySoundEnabled
                 ? $"ON · {Mathf.RoundToInt(scanner.verifySoundVolume * 100f)}% · {scanner.verifySoundRepeatSeconds:0}s"
                 : "OFF";
-            showSound = AvatarVerifyGui.DrawAccordionHeader("03", "VERIFY SOUND", soundBadge, showSound);
+            showSound = AvatarVerifyGui.DrawAccordionHeader("03", "Verify Sound", soundBadge, showSound);
             if (showSound)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2332,7 +2413,7 @@ namespace ProjectG.AvatarVerify
                     if (scanner.eventListeners[i] != null) listenerCount++;
             }
             string eventsBadge = listenerCount > 0 ? $"{listenerCount} listener{(listenerCount == 1 ? "" : "s")}" : "None";
-            showEvents = AvatarVerifyGui.DrawAccordionHeader("04", "EVENTS (EXTERNAL)", eventsBadge, showEvents);
+            showEvents = AvatarVerifyGui.DrawAccordionHeader("04", "Events (External)", eventsBadge, showEvents);
             if (showEvents)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2341,7 +2422,7 @@ namespace ProjectG.AvatarVerify
             }
 
             string scanBadge = $"Scan {scanner.interval:0.#}s · Timeout {scanner.unavailableAfter:0}s";
-            showScan = AvatarVerifyGui.DrawAccordionHeader("05", "SCAN & STABILITY", scanBadge, showScan);
+            showScan = AvatarVerifyGui.DrawAccordionHeader("05", "Scan & Stability", scanBadge, showScan);
             if (showScan)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2359,7 +2440,7 @@ namespace ProjectG.AvatarVerify
             bool refsOk = scanner.scanCamera != null && scanner.counterShader != null && scanner.textureShader != null &&
                           scanner.resultTexture != null && scanner.verifyHudText != null && scanner.verifyHudPanel != null &&
                           scanner.verifyCardRoot != null;
-            showRefs = AvatarVerifyGui.DrawAccordionHeader("06", "INTERNAL REFERENCES", refsOk ? "OK" : "Missing", showRefs);
+            showRefs = AvatarVerifyGui.DrawAccordionHeader("06", "Internal References", refsOk ? "OK" : "Missing", showRefs);
             if (showRefs)
             {
                 AvatarVerifyGui.BeginCardBody();
@@ -2888,6 +2969,7 @@ namespace ProjectG.AvatarVerify
 
             EditorApplication.delayCall += () =>
             {
+                AvatarVerifyWorldLimitsSync.TrySyncAfterUpload(bpId);
                 foreach (var win in Resources.FindObjectsOfTypeAll<ProjectGAvatarVerifyControlPanel>())
                     win.RefreshState(forceApiRefresh: true);
             };
@@ -3015,12 +3097,16 @@ namespace ProjectG.AvatarVerify
         [SerializeField] private bool showDefaultEventNames = false;
         [SerializeField] private bool showBuiltInHudEvents = false;
         [SerializeField] private bool showEventExamples = false;
+        [SerializeField] private bool showEventTest = true;
+        private readonly List<string> eventTestLog = new List<string>();
         [SerializeField] private int eventGuideMode = 0; // 0 = Visual Guide, 1 = Full Script
         [SerializeField] private int eventVisualIndex = 0; // 0..6
         [SerializeField] private int eventExampleTab = 0; // 0 = Receive Results, 1 = Control Button
         private double eventExampleCopiedUntil = 0d;
         [SerializeField] private List<bool> customListenerExpanded = new List<bool>();
         [SerializeField] private bool showAnalyticsDiag = false;
+        private string worldSyncTokenInput = "";
+        private string worldSyncTokenNotice = "";
         private double copiedExampleUntil = 0d;
 
         private enum AnalyticsConnectionAction
@@ -3341,7 +3427,7 @@ namespace ProjectG.AvatarVerify
         [SerializeField] private string eventsSceneKey = "";
         [SerializeField] private EventsSnapshot eventsBaseline;
         [SerializeField] private EventsSnapshot eventsDraft;
-        private string eventsLinkerNotice = "";
+        [NonSerialized] private string eventsLinkerNotice = "";
 
         [SerializeField] private bool analyticsDraftInit = false;
         [SerializeField] private AvatarVerifyUploader analyticsTarget;
@@ -4109,6 +4195,8 @@ namespace ProjectG.AvatarVerify
                     EditorApplication.ExecuteMenuItem("VRChat SDK/Show Control Panel");
                 GUILayout.Space(10f);
             }
+
+            AvatarVerifyVersionPanel.DrawUpdateBannerIfNeeded();
 
             // Gate 1: VRChat Worlds SDK required (hide tools until installed)
             if (!hasVrcSdk)
@@ -5307,9 +5395,291 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
             }
 
             GUILayout.Space(6f);
+            DrawEventTestCard(scanner);
+
+            GUILayout.Space(6f);
             DrawEventExamplesCard(hudOn, sysOn);
 
             AvatarVerifyGui.EndCardBody();
+        }
+
+        private void DrawEventTestCard(AvatarVerifyScanner scanner)
+        {
+            bool isPlaying = Application.isPlaying;
+            AvatarVerifyGui.BeginSubCard(enabled: showEventTest);
+
+            Rect hdr = GUILayoutUtility.GetRect(1f, 22f, GUILayout.ExpandWidth(true));
+            Event e = Event.current;
+            bool hover = hdr.Contains(e.mousePosition);
+            var hdrStyle = new GUIStyle(EditorStyles.boldLabel)
+            {
+                fontSize = 12,
+                richText = true,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = hover ? Color.white : new Color(0.88f, 0.88f, 0.92f, 1f) }
+            };
+            string chev = showEventTest ? "▾" : "▸";
+            string modeBadge = isPlaying
+                ? "<color=#34D399>● Play Mode (Live)</color>"
+                : "<color=#FBBF24>Dry-Run (Edit Mode)</color>";
+            GUI.Label(hdr, $"{chev}  Event Test  <color=#8E8E98>(</color>{modeBadge}<color=#8E8E98>)</color>", hdrStyle);
+            EditorGUIUtility.AddCursorRect(hdr, MouseCursor.Link);
+            if (e.type == EventType.MouseDown && e.button == 0 && hover)
+            {
+                showEventTest = !showEventTest;
+                e.Use();
+                Repaint();
+                GUIUtility.ExitGUI();
+            }
+
+            if (showEventTest)
+            {
+                GUILayout.Space(6f);
+                AvatarVerifyGui.DrawHairline();
+                GUILayout.Space(6f);
+
+
+                if (isPlaying)
+                {
+                    var udon = UdonSharpEditorUtility.GetBackingUdonBehaviour(scanner);
+                    string sysText = scanner.systemEnabled ? "<color=#34D399>ON</color>" : "<color=#FBBF24>OFF</color>";
+                    string bypassText = "<color=#8E8E98>—</color>";
+                    string resText = "<color=#8E8E98>—</color>";
+                    string serialText = "0";
+                    if (udon != null)
+                    {
+                        object exObj = udon.GetProgramVariable("avExempt");
+                        if (exObj is bool exVal) bypassText = exVal ? "<color=#FBBF24>ON</color>" : "<color=#8E8E98>OFF</color>";
+                        object resObj = udon.GetProgramVariable("avResult");
+                        if (resObj is int rVal) resText = FormatTestResultCode(rVal);
+                        object serObj = udon.GetProgramVariable("avResultSerial");
+                        if (serObj is int sVal) serialText = sVal.ToString();
+                    }
+                    AvatarVerifyGui.DrawCardNote(
+                        $"Live State  ·  System: {sysText}  ·  Bypass: {bypassText}  ·  Result: <b>{resText}</b>  ·  Serial: #{serialText}");
+                }
+                else
+                {
+                    AvatarVerifyGui.DrawCardNote(
+                        "<color=#8E8E98>Edit Mode only previews configured event names; it does not run your script. In Play Mode, result tests send simulated events directly to listeners. Confirm your script ran using its own visible output or log.</color>");
+                }
+
+                GUILayout.Space(6f);
+                AvatarVerifyGui.DrawSubHeader("Simulated Result Events → Listeners");
+                EditorGUILayout.BeginHorizontal();
+                if (AvatarVerifyGui.RoundedButton("Checking", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 0, "Checking", onlyAnyResult: false);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Pass", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 1, "Pass", onlyAnyResult: false);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Over Limit", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 2, "Over Limit", onlyAnyResult: false);
+                EditorGUILayout.EndHorizontal();
+
+                GUILayout.Space(4f);
+                EditorGUILayout.BeginHorizontal();
+                if (AvatarVerifyGui.RoundedButton("Unable", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 3, "Unable to Check", onlyAnyResult: false);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Checks Off", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 4, "Checks Off", onlyAnyResult: false);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Any Result", 24f, primaryWhite: false))
+                    TriggerResultEventTest(scanner, 1, "Any Result", onlyAnyResult: true);
+                EditorGUILayout.EndHorizontal();
+
+                GUILayout.Space(8f);
+                AvatarVerifyGui.DrawSubHeader("Direct Control Events → Scanner");
+                AvatarVerifyGui.DrawCardNote("These buttons send directly to the Scanner. They do not run your linked control script.");
+                EditorGUILayout.BeginHorizontal();
+                if (AvatarVerifyGui.RoundedButton("Toggle", 24f, primaryWhite: false))
+                    TriggerControlEventTest(scanner, "AvatarVerifySystemToggle", "Toggle Checking", eventsDraft.controlToggleEvent);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Turn On", 24f, primaryWhite: false))
+                    TriggerControlEventTest(scanner, "AvatarVerifySystemOn", "Turn On", eventsDraft.controlSystemOnEvent);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Turn Off", 24f, primaryWhite: false))
+                    TriggerControlEventTest(scanner, "AvatarVerifySystemOff", "Turn Off", eventsDraft.controlSystemOffEvent);
+                EditorGUILayout.EndHorizontal();
+
+                GUILayout.Space(4f);
+                EditorGUILayout.BeginHorizontal();
+                if (AvatarVerifyGui.RoundedButton("Bypass", 24f, primaryWhite: false))
+                    TriggerControlEventTest(scanner, "AvatarVerifyExempt", "Bypass", eventsDraft.controlExemptEvent);
+                GUILayout.Space(4f);
+                if (AvatarVerifyGui.RoundedButton("Clear Bypass", 24f, primaryWhite: false))
+                    TriggerControlEventTest(scanner, "AvatarVerifyClearExempt", "Clear Bypass", eventsDraft.controlClearExemptEvent);
+                EditorGUILayout.EndHorizontal();
+
+                if (eventTestLog.Count > 0)
+                {
+                    GUILayout.Space(8f);
+                    AvatarVerifyGui.DrawHairline();
+                    GUILayout.Space(4f);
+                    EditorGUILayout.BeginHorizontal();
+                    AvatarVerifyGui.DrawSubHeader("Test Log");
+                    if (AvatarVerifyGui.RoundedButton("Clear", 20f, primaryWhite: false, 52f))
+                    {
+                        eventTestLog.Clear();
+                        Repaint();
+                    }
+                    EditorGUILayout.EndHorizontal();
+
+                    GUILayout.Space(2f);
+                    for (int i = 0; i < eventTestLog.Count; i++)
+                    {
+                        AvatarVerifyGui.DrawCardNote(eventTestLog[i]);
+                    }
+                }
+            }
+
+            AvatarVerifyGui.EndSubCard();
+        }
+
+        private static string FormatTestResultCode(int code)
+        {
+            switch (code)
+            {
+                case 0: return "Checking";
+                case 1: return "Pass";
+                case 2: return "Over Limit";
+                case 3: return "Unable";
+                case 4: return "Checks Off";
+                default: return code.ToString();
+            }
+        }
+
+        private static string ResolveTestListenerEventName(string[] perListener, int index, string fallback)
+        {
+            string n = (perListener != null && index >= 0 && index < perListener.Length) ? perListener[index] : null;
+            if (string.IsNullOrEmpty(n)) n = fallback;
+            if (string.IsNullOrEmpty(n) || n == "-" || n == AvatarVerifyEventCatalog.None) return "";
+            return n.Trim();
+        }
+
+        private void AppendEventTestLog(string line)
+        {
+            string stamp = DateTime.Now.ToString("HH:mm:ss");
+            eventTestLog.Insert(0, $"<color=#71717A>[{stamp}]</color> {line}");
+            while (eventTestLog.Count > 8) eventTestLog.RemoveAt(eventTestLog.Count - 1);
+            Repaint();
+        }
+
+        private void TriggerResultEventTest(AvatarVerifyScanner scanner, int resultCode, string label, bool onlyAnyResult)
+        {
+            bool isPlaying = Application.isPlaying;
+            VRC.Udon.UdonBehaviour[] targets = isPlaying
+                ? (scanner.eventListeners ?? new VRC.Udon.UdonBehaviour[0])
+                : (eventsDraft.eventListeners ?? new VRC.Udon.UdonBehaviour[0]);
+
+            string defaultSpecific = resultCode == 0 ? (isPlaying ? scanner.eventOnChecking : eventsDraft.eventOnChecking)
+                : resultCode == 1 ? (isPlaying ? scanner.eventOnPass : eventsDraft.eventOnPass)
+                : resultCode == 2 ? (isPlaying ? scanner.eventOnOverLimit : eventsDraft.eventOnOverLimit)
+                : resultCode == 3 ? (isPlaying ? scanner.eventOnUnable : eventsDraft.eventOnUnable)
+                : (isPlaying ? scanner.eventOnChecksOff : eventsDraft.eventOnChecksOff);
+
+            string[] perListener = resultCode == 0 ? (isPlaying ? scanner.listenerOnChecking : eventsDraft.listenerOnChecking)
+                : resultCode == 1 ? (isPlaying ? scanner.listenerOnPass : eventsDraft.listenerOnPass)
+                : resultCode == 2 ? (isPlaying ? scanner.listenerOnOverLimit : eventsDraft.listenerOnOverLimit)
+                : resultCode == 3 ? (isPlaying ? scanner.listenerOnUnable : eventsDraft.listenerOnUnable)
+                : (isPlaying ? scanner.listenerOnChecksOff : eventsDraft.listenerOnChecksOff);
+
+            string defaultAny = isPlaying ? scanner.eventOnResultChanged : eventsDraft.eventOnResultChanged;
+            string[] perListenerAny = isPlaying ? scanner.listenerOnResult : eventsDraft.listenerOnResult;
+
+            if (isPlaying)
+            {
+                var scannerUdon = UdonSharpEditorUtility.GetBackingUdonBehaviour(scanner);
+                if (scannerUdon != null)
+                {
+                    int mockTri = resultCode == 2 ? Math.Max(scanner.limit + 50000, 350000) : (resultCode == 1 ? Math.Max(1000, Math.Min(50000, scanner.limit)) : 0);
+                    int mockMat = resultCode == 2 ? Math.Max(scanner.verifyMaterialLimit + 10, 50) : (resultCode == 1 ? Math.Max(1, Math.Min(12, scanner.verifyMaterialLimit)) : 0);
+                    float mockVram = resultCode == 2 ? Math.Max(scanner.verifyVramLimitMB + 50f, 250f) : (resultCode == 1 ? Math.Max(1f, Math.Min(60f, scanner.verifyVramLimitMB)) : 0f);
+                    bool triOver = resultCode == 2 && scanner.checkTriangles && scanner.limit > 0;
+                    bool matOver = resultCode == 2 && scanner.checkMaterials && scanner.verifyMaterialLimit > 0;
+                    bool vramOver = resultCode == 2 && scanner.checkVram && scanner.verifyVramLimitMB > 0f;
+                    int nextSerial = 1;
+                    object curSerial = scannerUdon.GetProgramVariable("avResultSerial");
+                    if (curSerial is int cs) nextSerial = cs + 1;
+
+                    scannerUdon.SetProgramVariable("avResult", resultCode);
+                    scannerUdon.SetProgramVariable("avResultBypass", 0);
+                    scannerUdon.SetProgramVariable("avResultTriangles", mockTri);
+                    scannerUdon.SetProgramVariable("avResultMaterials", mockMat);
+                    scannerUdon.SetProgramVariable("avResultVramMB", mockVram);
+                    scannerUdon.SetProgramVariable("avResultTriOver", triOver);
+                    scannerUdon.SetProgramVariable("avResultMatOver", matOver);
+                    scannerUdon.SetProgramVariable("avResultVramOver", vramOver);
+                    scannerUdon.SetProgramVariable("avResultApproximate", false);
+                    scannerUdon.SetProgramVariable("avResultSerial", nextSerial);
+                }
+            }
+
+            var fired = new List<string>();
+            for (int i = 0; i < targets.Length; i++)
+            {
+                var target = targets[i];
+                if (target == null) continue;
+                string specificEvt = onlyAnyResult ? "" : ResolveTestListenerEventName(perListener, i, defaultSpecific);
+                string anyEvt = ResolveTestListenerEventName(perListenerAny, i, defaultAny);
+                if (!string.IsNullOrEmpty(specificEvt))
+                {
+                    if (isPlaying) target.SendCustomEvent(specificEvt);
+                    fired.Add($"{target.gameObject.name}.{specificEvt}");
+                }
+                if (!string.IsNullOrEmpty(anyEvt) && anyEvt != specificEvt)
+                {
+                    if (isPlaying) target.SendCustomEvent(anyEvt);
+                    fired.Add($"{target.gameObject.name}.{anyEvt}");
+                }
+            }
+
+            string tag = isPlaying ? "<color=#FBBF24>SENT (not verified)</color>" : "<color=#FBBF24>PREVIEW ONLY</color>";
+            if (fired.Count == 0)
+            {
+                AppendEventTestLog($"{tag} <b>{label}</b> → <color=#A1A1AA>No linked listener events configured.</color>");
+                Debug.Log($"[AvatarVerify EventTest] {(isPlaying ? "LIVE" : "DRY-RUN")} {label}: 0 linked listeners.");
+            }
+            else
+            {
+                string summary = string.Join(", ", fired);
+                AppendEventTestLog($"{tag} <b>{label}</b> → {summary}. Check the listener output or log to confirm execution.");
+                Debug.Log($"[AvatarVerify EventTest] {(isPlaying ? "LIVE" : "DRY-RUN")} {label} -> {summary}");
+            }
+        }
+
+        private void TriggerControlEventTest(AvatarVerifyScanner scanner, string scannerEventName, string label, string[] linkedControlEvents)
+        {
+            bool isPlaying = Application.isPlaying;
+            if (isPlaying)
+            {
+                var scannerUdon = UdonSharpEditorUtility.GetBackingUdonBehaviour(scanner);
+                if (scannerUdon == null)
+                {
+                    AppendEventTestLog($"<color=#F87171>LIVE</color> <b>{label}</b> → Backing UdonBehaviour not found.");
+                    return;
+                }
+                scannerUdon.SendCustomEvent(scannerEventName);
+                string sysState = scanner.systemEnabled ? "ON" : "OFF";
+                object exObj = scannerUdon.GetProgramVariable("avExempt");
+                string exState = (exObj is bool b && b) ? "ON" : "OFF";
+                AppendEventTestLog($"<color=#34D399>LIVE</color> <b>{label}</b> ({scannerEventName}) → System: {sysState}, Bypass: {exState}");
+                Debug.Log($"[AvatarVerify EventTest] LIVE Control {label} ({scannerEventName}) -> System={sysState}, Bypass={exState}");
+                return;
+            }
+
+            var targets = eventsDraft.eventListeners ?? new VRC.Udon.UdonBehaviour[0];
+            var wired = new List<string>();
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (targets[i] == null) continue;
+                string evt = (linkedControlEvents != null && i < linkedControlEvents.Length) ? linkedControlEvents[i] : "";
+                if (!string.IsNullOrEmpty(evt) && evt != "-" && evt != AvatarVerifyEventCatalog.None)
+                    wired.Add($"{targets[i].gameObject.name}.{evt}");
+            }
+            string wiredText = wired.Count > 0 ? ("Linked: " + string.Join(", ", wired)) : "No creator control linked (Play Mode still invokes Scanner directly).";
+            AppendEventTestLog($"<color=#FBBF24>DRY-RUN</color> <b>{label}</b> ({scannerEventName}) · <color=#A1A1AA>{wiredText}</color>");
         }
 
         private void DrawEventExamplesCard(bool hudOn, bool sysOn)
@@ -5413,27 +5783,10 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
         {
             eventVisualIndex = Mathf.Clamp(eventVisualIndex, 0, 6);
 
-            // Row 1: Checking, Pass, Over Limit
-            EditorGUILayout.BeginHorizontal();
-            if (AvatarVerifyGui.RoundedButton("Checking", 21f, primaryWhite: eventVisualIndex == 0)) { eventVisualIndex = 0; Repaint(); }
-            GUILayout.Space(4f);
-            if (AvatarVerifyGui.RoundedButton("Pass", 21f, primaryWhite: eventVisualIndex == 1)) { eventVisualIndex = 1; Repaint(); }
-            GUILayout.Space(4f);
-            if (AvatarVerifyGui.RoundedButton("Over Limit", 21f, primaryWhite: eventVisualIndex == 2)) { eventVisualIndex = 2; Repaint(); }
-            EditorGUILayout.EndHorizontal();
-
-            GUILayout.Space(4f);
-
-            // Row 2: Unable, Checks Off, Any Result, Control
-            EditorGUILayout.BeginHorizontal();
-            if (AvatarVerifyGui.RoundedButton("Unable", 21f, primaryWhite: eventVisualIndex == 3)) { eventVisualIndex = 3; Repaint(); }
-            GUILayout.Space(4f);
-            if (AvatarVerifyGui.RoundedButton("Checks Off", 21f, primaryWhite: eventVisualIndex == 4)) { eventVisualIndex = 4; Repaint(); }
-            GUILayout.Space(4f);
-            if (AvatarVerifyGui.RoundedButton("Any Result", 21f, primaryWhite: eventVisualIndex == 5)) { eventVisualIndex = 5; Repaint(); }
-            GUILayout.Space(4f);
-            if (AvatarVerifyGui.RoundedButton("Control", 21f, primaryWhite: eventVisualIndex == 6)) { eventVisualIndex = 6; Repaint(); }
-            EditorGUILayout.EndHorizontal();
+            eventVisualIndex = EditorGUILayout.Popup(eventVisualIndex, new[]
+            {
+                "Checking", "Pass", "Over Limit", "Unable", "Checks Off", "Any Result", "Control"
+            });
 
             GUILayout.Space(8f);
 
@@ -5671,18 +6024,12 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
 
         private void DrawEventFullScriptExamples()
         {
+            eventExampleTab = Mathf.Clamp(eventExampleTab, 0, 1);
             EditorGUILayout.BeginHorizontal();
-            if (AvatarVerifyGui.RoundedButton("Receive Results", 22f, primaryWhite: eventExampleTab == 0))
+            eventExampleTab = EditorGUILayout.Popup(eventExampleTab, new[]
             {
-                eventExampleTab = 0;
-                Repaint();
-            }
-            GUILayout.Space(6f);
-            if (AvatarVerifyGui.RoundedButton("Control Button", 22f, primaryWhite: eventExampleTab == 1))
-            {
-                eventExampleTab = 1;
-                Repaint();
-            }
+                "Receive Results", "Control Button"
+            });
             GUILayout.Space(6f);
             bool copied = EditorApplication.timeSinceStartup < eventExampleCopiedUntil;
             if (AvatarVerifyGui.RoundedButton(copied ? "Copied ✓" : "Copy", 22f, primaryWhite: false, 72f))
@@ -5776,9 +6123,21 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
                 previousListeners);
 
             if (linkRes.warnings != null && linkRes.warnings.Count > 0)
-                eventsLinkerNotice = string.Join("\n", linkRes.warnings);
+            {
+                var visibleWarnings = new List<string>();
+                for (int i = 0; i < linkRes.warnings.Count; i++)
+                {
+                    string w = linkRes.warnings[i];
+                    if (string.IsNullOrEmpty(w)) continue;
+                    if (w.StartsWith("Skipped read-only package script:", StringComparison.OrdinalIgnoreCase)) continue;
+                    visibleWarnings.Add(w);
+                }
+                eventsLinkerNotice = visibleWarnings.Count > 0 ? string.Join("\n", visibleWarnings) : "";
+            }
             else
+            {
                 eventsLinkerNotice = "";
+            }
 
             AvatarVerifyStartupGuard.InvalidateCache();
             if (AvatarVerifyStartupGuard.EnsureStartupSafe(scanner, "Apply Events", out string startupRecoveryMsg, recordUndo: true))
@@ -5877,6 +6236,76 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
             }
             EditorGUILayout.EndHorizontal();
 
+            GUILayout.Space(8f);
+            string currentSyncBp = ProjectGAvatarVerifySetup.DetectSceneBlueprintId();
+            bool hasStoredSyncToken = hasValidBp && AvatarVerifyWorldLimitsSync.HasStoredWorldToken(currentSyncBp);
+            string tokenBadge = hasStoredSyncToken
+                ? "<color=#34D399>● Saved locally (" + AvatarVerifyWorldLimitsSync.GetMaskedWorldToken(currentSyncBp) + ")</color>"
+                : "<color=#8E8E98>Not set</color>";
+            AvatarVerifyGui.DrawCardNote("<color=#D4D4DC><b>World Sync Token</b></color>  " + tokenBadge);
+            GUILayout.Space(3f);
+            using (new EditorGUI.DisabledScope(!hasValidBp))
+            {
+                EditorGUILayout.BeginHorizontal();
+                worldSyncTokenInput = EditorGUILayout.PasswordField(worldSyncTokenInput ?? "", GUILayout.Height(24f));
+                if (AvatarVerifyGui.RoundedButton("Save", 24f, primaryWhite: false, 58f))
+                {
+                    string trimmedTok = (worldSyncTokenInput ?? "").Trim();
+                    if (!string.IsNullOrEmpty(trimmedTok))
+                    {
+                        AvatarVerifyWorldLimitsSync.SetStoredWorldToken(currentSyncBp, trimmedTok);
+                        worldSyncTokenInput = "";
+                        worldSyncTokenNotice = "<color=#34D399>Token saved locally on this machine.</color>";
+                        GUI.FocusControl(null);
+                    }
+                    else
+                    {
+                        worldSyncTokenNotice = "<color=#FBBF24>Paste a World Sync Token before saving.</color>";
+                    }
+                    Repaint();
+                }
+                using (new EditorGUI.DisabledScope(!hasStoredSyncToken))
+                {
+                    if (AvatarVerifyGui.RoundedButton("Clear", 24f, primaryWhite: false, 58f))
+                    {
+                        AvatarVerifyWorldLimitsSync.SetStoredWorldToken(currentSyncBp, "");
+                        worldSyncTokenInput = "";
+                        worldSyncTokenNotice = "<color=#8E8E98>Local sync token cleared.</color>";
+                        GUI.FocusControl(null);
+                        Repaint();
+                    }
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+            if (!string.IsNullOrEmpty(worldSyncTokenNotice))
+            {
+                GUILayout.Space(2f);
+                AvatarVerifyGui.DrawCardNote(worldSyncTokenNotice);
+            }
+            GUILayout.Space(2f);
+            AvatarVerifyGui.DrawCardNote("<color=#71717A>Stored only in Unity EditorPrefs on this machine (never saved in scene, prefab, or Git).</color>");
+
+            GUILayout.Space(8f);
+            using (new EditorGUI.DisabledScope(!hasValidBp || !uploaderReady || AvatarVerifyWorldLimitsSync.IsBusy))
+            {
+                string syncLabel = AvatarVerifyWorldLimitsSync.IsBusy ? "Syncing Limits..." : "Sync World Limits to Web";
+                if (AvatarVerifyGui.RoundedButton(syncLabel, 28f, primaryWhite: false))
+                {
+                    var sc = UnityEngine.Object.FindObjectOfType<AvatarVerifyScanner>();
+                    AvatarVerifyWorldLimitsSync.SyncLimitsToWeb(currentSyncBp, sc, uploader, requireUploadEnabled: true);
+                }
+            }
+            if (!string.IsNullOrEmpty(AvatarVerifyWorldLimitsSync.LastStatus))
+            {
+                GUILayout.Space(4f);
+                AvatarVerifyGui.DrawCardNote(AvatarVerifyWorldLimitsSync.LastStatus);
+            }
+            else
+            {
+                GUILayout.Space(4f);
+                AvatarVerifyGui.DrawCardNote("<color=#8E8E98>Limits also sync automatically after a VRChat World upload when Analytics is enabled.</color>");
+            }
+
             GUILayout.Space(10f);
             AvatarVerifyGui.DrawHairline();
             AvatarVerifyGui.DrawSubHeader("Shared Data");
@@ -5908,6 +6337,17 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
                 SyncUnsavedChangesFlag();
                 Repaint();
             }
+
+            GUILayout.Space(8f);
+            AvatarVerifyGui.DrawHairline();
+            GUILayout.Space(4f);
+            EditorGUILayout.BeginHorizontal();
+            AvatarVerifyGui.DrawCardNote("<color=#8E8E98>Inform players in your world before enabling analytics. Results are estimates.</color>");
+            if (AvatarVerifyGui.RoundedButton("Terms & Privacy", 24f, primaryWhite: false, 118f))
+            {
+                Application.OpenURL("https://projectg-vrc.com/vcc/avatar-verify/privacy");
+            }
+            EditorGUILayout.EndHorizontal();
 
             string cleanDraftUrl = (analyticsDraft.endpointUrl ?? "").Trim();
             bool invalidConnectUrl = analyticsDraft.pendingAction == AnalyticsConnectionAction.ConnectOrReconnect

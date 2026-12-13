@@ -445,7 +445,7 @@ namespace ProjectG.AvatarVerify.EditorTools
                 || scriptAssetPath.StartsWith("Packages/", StringComparison.OrdinalIgnoreCase)
                 || scriptAssetPath.StartsWith("Packages\\", StringComparison.OrdinalIgnoreCase))
             {
-                warning = $"Skipped read-only package script: {scriptAssetPath}";
+                warning = null;
                 return false;
             }
 

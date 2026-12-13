@@ -2141,7 +2141,7 @@ MonoBehaviour:
       Data: 113|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
-      Data: AvatarVerifyPlayerSync, Assembly-CSharp
+      Data: AvatarVerifyPlayerSync, ProjectG.AvatarVerify.Runtime
     - Name: 
       Entry: 8
       Data: 
