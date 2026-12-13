@@ -9,7 +9,7 @@ namespace ProjectG.AvatarVerify
     // Set this when publishing a release. The initial value identifies a development build.
     internal static class AvatarVerifyVersion
     {
-        public const string Current = "0.1.1";
+        public const string Current = "0.1.2";
     }
 
     [InitializeOnLoad]

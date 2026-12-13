@@ -3,12 +3,12 @@
 **Standalone VRChat UdonSharp avatar limits checker by projectG.**  
 Check approximate **Triangles**, **Materials**, and **estimated VRAM** in your VRChat world with a built-in HUD, local audio alerts, optional analytics, and two-way Udon event hooks.
 
-![Version](https://img.shields.io/badge/version-0.1.1-34D399?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.1.2-34D399?style=flat-square)
 ![Unity](https://img.shields.io/badge/Unity-2022.3%20LTS-111827?style=flat-square)
 ![VRChat SDK](https://img.shields.io/badge/VRChat%20Worlds%20SDK-%3E%3D3.7.0-2563EB?style=flat-square)
 ![UdonSharp](https://img.shields.io/badge/UdonSharp-Standalone-7C3AED?style=flat-square)
 
-[Install via VCC](https://projectg-vrc.com/vcc/avatar-verify) · [VPM Repository](https://projectg-vrc.com/vpm/index.json) · [Terms & Privacy](TERMS_AND_PRIVACY.md) · [Report an Issue](https://github.com/VRCProjectG/Avatar-Verify/issues)
+[Install via VCC](https://projectg-vrc.com/vcc/avatar-verify) · [VPM Repository](https://projectg-vrc.com/vpm/index.json) · [AI Integration Guide](AI_GUIDE.md) · [Terms & Privacy](TERMS_AND_PRIVACY.md) · [Report an Issue](https://github.com/VRCProjectG/Avatar-Verify/issues)
 
 ---
 
@@ -123,9 +123,8 @@ public class MyAvatarVerifyListener : UdonSharpBehaviour
 }
 ```
 
-### Testing Events
-- **Unity Play Mode:** Open the **Events** tab → **Event Test** to preview bindings in Edit Mode or send test events in Play Mode.
-- **In-World VRChat Testing:** Included test scripts in `Udon/` (`AVTestResults.cs`, `AVEventProbe.cs`, `AVLinkedEventTest.cs`, and `AVTest*.cs`) let you inspect state changes and result events directly on an in-world TextMeshPro board and in the VRChat output log.
+### AI & Developer Integration Guide
+- Using an AI coding assistant (ChatGPT, Claude, Gemini, Cursor, Copilot, OpenBot)? Give it **[AI_GUIDE.md](AI_GUIDE.md)** — it includes the verified event/variable reference, UdonSharp rules, and copy-paste recipes (gates, VIP bypass, custom HUD, synced world toggle).
 
 ---
 
@@ -140,10 +139,11 @@ public class MyAvatarVerifyListener : UdonSharpBehaviour
 ## Package Layout
 
 - `Prefabs/` — `projectG_AvatarVerify.prefab`
-- `Udon/` — Core scanner, player sync, optional uploader, and event test scripts (`ProjectG.AvatarVerify.Runtime.asmdef`)
+- `Udon/` — Core scanner, player sync, and optional uploader (`ProjectG.AvatarVerify.Runtime.asmdef`)
 - `Editor/` — Control Panel, Inspectors, Event Linker, Build Check, Version Check, and World Limits Sync (`ProjectG.AvatarVerify.Editor.asmdef`)
 - `Shaders/` — Triangle/VRAM counting shaders, HUD shader, and materials
 - `Audio/` — Local notification sounds (`VerifyPass.wav`, `VerifyLimit.wav`, `VerifyUnavailable.wav`)
+- `AI_GUIDE.md` — Ready-to-use integration guide and UdonSharp recipes for AI assistants and developers
 - `TERMS_AND_PRIVACY.md` — Terms of Use and Privacy Notice
 
 ---
