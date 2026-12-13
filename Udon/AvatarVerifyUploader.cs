@@ -3204,6 +3204,7 @@ public class AvatarVerifyUploader : UdonSharpBehaviour
 
     /// PlayerData is full (shared budget with every other script in the world). Stop writing, but keep
     /// uploading: layer 2 in D1 still catches repeats.
+#if VRC_ENABLE_PLAYER_PERSISTENCE
     public override void OnPlayerDataStorageExceeded(VRCPlayerApi player)
     {
         if (!Utilities.IsValid(player) || !player.isLocal) return;
@@ -3211,6 +3212,7 @@ public class AvatarVerifyUploader : UdonSharpBehaviour
         if (debugLog)
             Debug.LogWarning("[CloudflareStatsUploader] PlayerData storage exceeded; stopped persisting sent buckets.");
     }
+#endif
 
     private bool AlreadySent(int idx)
     {

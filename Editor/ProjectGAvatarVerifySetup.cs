@@ -1,4 +1,4 @@
-#if UDONSHARP
+#if true
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
