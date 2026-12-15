@@ -25,7 +25,7 @@
 
 ## 2. Control Events (Your Script → Scanner)
 
-Call these on the `AvatarVerifyScanner` `UdonBehaviour` via `scanner.SendCustomEvent("...")`, or wire your script's methods in **`Tools → projectG → Avatar Verify` → Events**.
+Call these on the `AvatarVerifyScanner` `UdonBehaviour` via `scanner.SendCustomEvent("...")`, or wire your script's methods in **`Tools → projectG → Avatar Verify` → Events** (you choose which function of your script fires each action; see Section 6).
 
 | Event Name | Effect (Local Player Only) |
 |---|---|
@@ -256,8 +256,15 @@ public class SyncedAvatarVerifySwitch : UdonSharpBehaviour
 1. Install **`com.projectg.avatar-verify`** via VCC (`https://projectg-vrc.com/vpm/index.json`).
 2. Open **`Tools → projectG → Avatar Verify`** and click **Install to Scene** (or drag `projectG_AvatarVerify.prefab` into your scene).
 3. Add your custom UdonSharp script to a GameObject in the scene and assign **`AvatarVerifySystem`** (`AvatarVerifyScanner`) to its `scanner` field.
-4. Open **`Tools → projectG → Avatar Verify` → Events**, add your GameObject to the listener list, and pick which events (`Pass`, `Over Limit`, `Any Result`, etc.) should call your methods.
-5. Click **Apply** in the Control Panel and save the scene.
+4. Open **`Tools → projectG → Avatar Verify` → Events**, click **+ Add**, and drop your GameObject into the new slot.
+5. Inside that card click **`+ Add ▾`** and pick a row:
+   - **Control (Incoming)** (`Toggle Checking`, `Turn Checking On/Off`, `Bypass (Skip Check)`, `Clear Bypass`) → then **choose which function of your script triggers it** in the row's dropdown (`Interact` = the player clicks the object, or any public no-parameter method).
+   - **Events (Outgoing)** (`Checking`, `Pass`, `Over Limit`, `Unable to Check`, `All Checks Off`, `Any Result`) → choose which of your public methods the scanner should call.
+6. Click **Apply** in the Control Panel and save the scene.
+   - For **Control** rows on UdonSharp scripts, Apply writes one tagged line into the chosen function: `/* [AvatarVerify:Bind:<Event>] */ if (_avatarVerifyScanner != null) _avatarVerifyScanner.SendCustomEvent("<Event>"); /* [/AvatarVerify] */`, plus a hidden `_avatarVerifyScanner` field that the Editor links to the scanner. Setting the row to `-` and applying removes it. Do not hand-edit these tagged lines.
+   - For Udon Graph scripts, Apply links matching UI Buttons in the scene instead.
+
+> **Important for AI assistants:** a script that only has `Interact()` (or only `Debug.Log`) does **not** control Avatar Verify by itself. Either call `scanner.SendCustomEvent("...")` in code (Section 2), or tell the user to bind that function in the Events tab as in step 5. Always say which function they must pick in the dropdown.
 
 ---
 

@@ -3,7 +3,7 @@
 **Standalone VRChat UdonSharp avatar limits checker by projectG.**  
 Check approximate **Triangles**, **Materials**, and **estimated VRAM** in your VRChat world with a built-in HUD, local audio alerts, optional analytics, and two-way Udon event hooks.
 
-![Version](https://img.shields.io/badge/version-0.1.2-34D399?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.1.3-34D399?style=flat-square)
 ![Unity](https://img.shields.io/badge/Unity-2022.3%20LTS-111827?style=flat-square)
 ![VRChat SDK](https://img.shields.io/badge/VRChat%20Worlds%20SDK-%3E%3D3.7.0-2563EB?style=flat-square)
 ![UdonSharp](https://img.shields.io/badge/UdonSharp-Standalone-7C3AED?style=flat-square)
@@ -63,6 +63,34 @@ projectG_AvatarVerify
 ## Custom Events (UdonSharp Integration)
 
 You can wire scripts directly from the **Events** tab in `Tools → projectG → Avatar Verify`, or call/listen to events in your own UdonSharp behaviours.
+
+### Step by Step: Make a Button That Controls Checking (No Code to Write)
+
+Adding a script with `Interact()` alone does **nothing** to Avatar Verify. The link is made in the **Events** tab, where you **choose which function** of your script should trigger which Avatar Verify action.
+
+1. **Make a button script.** Put an UdonSharp script on the object players click. It only needs a public method or `Interact()`; the body can be empty or just a log:
+   ```csharp
+   public class MyCheckButton : UdonSharpBehaviour
+   {
+       public override void Interact() { Debug.Log("button pressed"); }
+   }
+   ```
+   The object needs a Collider so players can click it. Let Unity finish compiling.
+2. **Open `Tools → projectG → Avatar Verify` → Events** and click **+ Add** (top right of *Event Listeners*).
+3. **Drop the button object** (or its UdonBehaviour) into the new empty slot. The card shows the script name and how many functions were found. *"No events found yet"* means the script has not compiled yet.
+4. **Click `+ Add ▾`** inside that card and choose what the button should do under **Control (Incoming)**:
+   - `Toggle Checking`, `Turn Checking On`, `Turn Checking Off`, `Bypass (Skip Check)`, or `Clear Bypass`.
+5. **Pick the function** in the dropdown that appears on the new row. The list shows `Interact` (the click) plus every public method of your script. This is the function that will fire the action.
+6. **Click Apply**, then save the scene.
+   - **UdonSharp:** the Editor writes one tagged line into the function you picked, for example  
+     `/* [AvatarVerify:Bind:AvatarVerifySystemOn] */ if (_avatarVerifyScanner != null) _avatarVerifyScanner.SendCustomEvent("AvatarVerifySystemOn"); /* [/AvatarVerify] */`  
+     plus a hidden `_avatarVerifyScanner` field that is linked to the scanner for you. Choosing `-` later and clicking Apply removes the line again. Your own code (such as the log) stays untouched.
+   - **Udon Graph:** the Editor cannot edit graphs, so on Apply it links matching **UI Buttons** in the scene instead.
+7. **Test:** click the button. Your log runs **and** the HUD changes (for example to `Checking` or `Pass`).
+
+**Reacting to results works the same way:** in the same card choose **Events (Outgoing)** → `Pass`, `Over Limit`, `Any Result`, etc., then pick which of your script's public methods Avatar Verify should call. Nothing is written into your script for these; the scanner calls your method by name.
+
+> Can't see your function in the dropdown? It must be `public`, take no parameters, and not start with `_` (e.g. `_start`). Compile the script, then re-open the Events tab.
 
 ### 1. Control Events (Your Script → Scanner)
 

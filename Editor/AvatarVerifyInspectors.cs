@@ -5236,10 +5236,10 @@ public class MyAvatarVerifyButton : UdonSharpBehaviour
                             }
 
                             if (!anyOut && !anyIn)
-                                AvatarVerifyGui.DrawCardNote("<color=#8E8E98>No bindings yet — click <b>+ Add</b> to pick only what you use.</color>");
+                                AvatarVerifyGui.DrawCardNote("<color=#8E8E98>No bindings yet — click <b>+ Add ▾</b>, choose an action (e.g. <b>Turn Checking On</b>), then pick which function of this script runs it (<b>Interact</b> = player clicks this object).</color>");
                             else if (anyCtrlEvents)
                                 AvatarVerifyGui.DrawCardNote(isUSharp
-                                    ? "<color=#8E8E98>On Apply, Editor adds a tagged call inside the chosen event (auto-removed when unbound).</color>"
+                                    ? "<color=#8E8E98>The dropdown is the function of your script that fires the action. On Apply, Editor adds one tagged call inside that function (auto-removed when set to -).</color>"
                                     : "<color=#8E8E98>Udon Graph: on Apply, Editor links matching UI Buttons in the scene.</color>");
 
                             bool hasUnbound = !(showChecking && showPass && showOver && showUnable && showOff && showRes
