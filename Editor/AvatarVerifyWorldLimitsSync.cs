@@ -11,9 +11,13 @@ namespace ProjectG.AvatarVerify
     internal static class AvatarVerifyWorldLimitsSync
     {
         private const string LimitsEndpointUrl = "https://projectg-vrc.com/api/v1/world-limits";
+        private const string ClaimTokenEndpointUrl = "https://projectg-vrc.com/api/v1/world-limits/claim-token";
         private const string WorldTokenPrefPrefix = "ProjectG.AvatarVerify.WorldSyncToken.";
         private const float MaxVramLimitMb = 1000000000f;
         private static UnityWebRequest activeRequest;
+        private static bool activeRequestIsClaim;
+        private static string pendingWorldId = "";
+        private static string pendingLimitsJson = "";
         private static string lastStatus = "";
 
         public static string LastStatus => lastStatus;
@@ -107,12 +111,46 @@ namespace ProjectG.AvatarVerify
                 + "\"package_version\":\"" + pkgVer + "\""
                 + "}";
 
-            byte[] body = Encoding.UTF8.GetBytes(json);
+            string worldToken = GetStoredWorldToken(normalizedWid);
+            if (string.IsNullOrEmpty(worldToken))
+            {
+                SendClaimTokenRequest(normalizedWid, json);
+            }
+            else
+            {
+                SendLimitsRequest(json, worldToken);
+            }
+        }
+
+        private static void SendClaimTokenRequest(string normalizedWid, string limitsJson)
+        {
+            pendingWorldId = normalizedWid;
+            pendingLimitsJson = limitsJson;
+            string claimBody = "{\"world_id\":\"" + EscapeJson(normalizedWid) + "\"}";
+            byte[] body = Encoding.UTF8.GetBytes(claimBody);
+            var req = new UnityWebRequest(ClaimTokenEndpointUrl, UnityWebRequest.kHttpVerbPOST);
+            req.uploadHandler = new UploadHandlerRaw(body);
+            req.downloadHandler = new DownloadHandlerBuffer();
+            req.SetRequestHeader("Content-Type", "application/json");
+            req.timeout = 10;
+
+            activeRequest = req;
+            activeRequestIsClaim = true;
+            lastStatus = "<color=#8E8E98>Requesting World Sync Token...</color>";
+            req.SendWebRequest();
+            EditorApplication.update += Poll;
+            RepaintPanels();
+        }
+
+        private static void SendLimitsRequest(string limitsJson, string worldToken)
+        {
+            pendingWorldId = "";
+            pendingLimitsJson = "";
+            byte[] body = Encoding.UTF8.GetBytes(limitsJson);
             var req = new UnityWebRequest(LimitsEndpointUrl, UnityWebRequest.kHttpVerbPOST);
             req.uploadHandler = new UploadHandlerRaw(body);
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
-            string worldToken = GetStoredWorldToken(normalizedWid);
             if (!string.IsNullOrEmpty(worldToken))
             {
                 req.SetRequestHeader("X-World-Token", worldToken);
@@ -120,6 +158,7 @@ namespace ProjectG.AvatarVerify
             req.timeout = 10;
 
             activeRequest = req;
+            activeRequestIsClaim = false;
             lastStatus = "<color=#8E8E98>Syncing world limits...</color>";
             req.SendWebRequest();
             EditorApplication.update += Poll;
@@ -137,11 +176,56 @@ namespace ProjectG.AvatarVerify
 
             EditorApplication.update -= Poll;
             var req = activeRequest;
+            bool wasClaim = activeRequestIsClaim;
+            string claimWid = pendingWorldId;
+            string claimLimitsJson = pendingLimitsJson;
             activeRequest = null;
+            activeRequestIsClaim = false;
+            pendingWorldId = "";
+            pendingLimitsJson = "";
+
+            string nextTokenToSync = null;
 
             try
             {
-                if (req.result == UnityWebRequest.Result.Success)
+                if (wasClaim)
+                {
+                    string bodyText = req.downloadHandler != null ? req.downloadHandler.text : "";
+                    if (req.result == UnityWebRequest.Result.Success)
+                    {
+                        string claimedToken = ExtractJsonStringField(bodyText, "token");
+                        if (!string.IsNullOrEmpty(claimedToken) && !string.IsNullOrEmpty(claimWid))
+                        {
+                            SetStoredWorldToken(claimWid, claimedToken);
+                            nextTokenToSync = claimedToken;
+                        }
+                        else
+                        {
+                            lastStatus = "<color=#FBBF24>World Sync Token claim failed: empty token.</color>";
+                        }
+                    }
+                    else
+                    {
+                        string serverErr = ExtractJsonStringField(bodyText, "error");
+                        if (req.responseCode == 409 && serverErr == "token_already_claimed")
+                        {
+                            lastStatus = "<color=#FBBF24>World already has a Sync Token on another machine — paste your token above or ask admin to reset.</color>";
+                        }
+                        else if (req.responseCode == 403 && serverErr == "world_blocked")
+                        {
+                            lastStatus = "<color=#FBBF24>World is blocked from syncing limits.</color>";
+                        }
+                        else
+                        {
+                            string codeLabel = req.responseCode > 0 ? ("HTTP " + req.responseCode) : (req.error ?? "Network error");
+                            string detail = !string.IsNullOrEmpty(serverErr)
+                                ? (codeLabel + ": " + SanitizeRichText(serverErr))
+                                : SanitizeRichText(req.error ?? codeLabel);
+                            lastStatus = "<color=#FBBF24>Auto-claim token failed:</color> <color=#A1A1AA>" + detail + "</color>";
+                        }
+                    }
+                }
+                else if (req.result == UnityWebRequest.Result.Success)
                 {
                     string stamp = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
                     lastStatus = "<color=#34D399>● World limits synced</color> <color=#8E8E98>(" + stamp + ")</color>";
@@ -164,7 +248,14 @@ namespace ProjectG.AvatarVerify
             finally
             {
                 req.Dispose();
-                RepaintPanels();
+                if (!string.IsNullOrEmpty(nextTokenToSync) && !string.IsNullOrEmpty(claimLimitsJson))
+                {
+                    SendLimitsRequest(claimLimitsJson, nextTokenToSync);
+                }
+                else
+                {
+                    RepaintPanels();
+                }
             }
         }
 

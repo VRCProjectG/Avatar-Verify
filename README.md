@@ -3,7 +3,7 @@
 **Standalone VRChat UdonSharp avatar limits checker by projectG.**  
 Check approximate **Triangles**, **Materials**, and **estimated VRAM** in your VRChat world with a built-in HUD, local audio alerts, optional analytics, and two-way Udon event hooks.
 
-![Version](https://img.shields.io/badge/version-0.1.3-34D399?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.1.4-34D399?style=flat-square)
 ![Unity](https://img.shields.io/badge/Unity-2022.3%20LTS-111827?style=flat-square)
 ![VRChat SDK](https://img.shields.io/badge/VRChat%20Worlds%20SDK-%3E%3D3.7.0-2563EB?style=flat-square)
 ![UdonSharp](https://img.shields.io/badge/UdonSharp-Standalone-7C3AED?style=flat-square)
