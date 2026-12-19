@@ -4560,7 +4560,7 @@ namespace ProjectG.AvatarVerify
             else if (!newSystemEnabled)
             {
                 GUILayout.Space(4f);
-                AvatarVerifyGui.DrawCardNote("<color=#FBBF24>Checking starts paused when players join. No HUD or sound will appear, and everyone passes automatically until you turn it on (for example, with a button in the Events tab).</color>");
+                AvatarVerifyGui.DrawCardNote("<color=#FBBF24>Checking starts paused when players join. Everyone passes automatically and sees the Pass HUD if it is enabled. Checking stays paused until you turn it on (for example, with a button in the Events tab).</color>");
             }
             AvatarVerifyGui.EndSubCard();
             if (EditorGUI.EndChangeCheck())

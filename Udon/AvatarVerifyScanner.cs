@@ -76,7 +76,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
     public bool showBuiltInHud = true;
 
     [Header("Creator control (local player only, nothing is synced)")]
-    [Tooltip("Off = Avatar Verify lets the local player pass without checking (no HUD, no sound, Pass event with avResultBypass = 2). " +
+    [Tooltip("Off = Avatar Verify lets the local player pass without checking (pass HUD, no sound, Pass event with avResultBypass = 2). " +
              "Creator scripts switch it with AvatarVerifySystemOn / AvatarVerifySystemOff. An exemption (AvatarVerifyExempt) overrides this switch.")]
     public bool systemEnabled = true;
     // Exemption granted by a creator script for this local player (AvatarVerifyExempt / AvatarVerifyClearExempt).
@@ -127,15 +127,25 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
     // Priority: exempt  >  system off  >  normal check.
     /// Let the local player pass without checking. Stays until AvatarVerifyClearExempt, also across avatar changes
     /// and while the system is switched back on.
-    public void AvatarVerifyExempt() { avExempt = true; }
+    public void AvatarVerifyExempt()
+    {
+        avExempt = true;
+    }
     /// Remove the exemption: back to the system switch (off = pass, on = check again from "Checking").
     public void AvatarVerifyClearExempt() { avExempt = false; }
     /// Switch checking off: everyone not already exempt passes without a check.
-    public void AvatarVerifySystemOff() { systemEnabled = false; }
+    public void AvatarVerifySystemOff()
+    {
+        systemEnabled = false;
+    }
     /// Switch checking back on: non-exempt players are checked again from "Checking". Exempt players stay passed.
     public void AvatarVerifySystemOn() { systemEnabled = true; }
     /// Toggle the local checking switch; explicit exemptions still take precedence.
-    public void AvatarVerifySystemToggle() { systemEnabled = !systemEnabled; }
+    public void AvatarVerifySystemToggle()
+    {
+        if (systemEnabled) AvatarVerifySystemOff();
+        else AvatarVerifySystemOn();
+    }
     /// 0 = checked normally, 1 = exempt, 2 = system off.
     /// Manual events and bound variables are combined: exempt if either says exempt, off if either says off.
     public int GetBypassReason() { return (avExempt || boundExempt) ? 1 : ((!systemEnabled || boundSystemOff) ? 2 : 0); }
@@ -1644,30 +1654,64 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
         return slotStatus[i] != 0 && slotStatus[i] != 3 && slotTris[i] <= 0 && slotMaterials[i] <= 0;
     }
 
+    private void HideVerifyHud()
+    {
+        if (verifyHudText != null && verifyHudText.gameObject.activeSelf) verifyHudText.gameObject.SetActive(false);
+        if (verifyHudPanel != null && verifyHudPanel.activeSelf) verifyHudPanel.SetActive(false);
+        if (verifyCardRoot != null && verifyCardRoot.activeSelf) verifyCardRoot.SetActive(false);
+    }
+
+    private bool verifyShowingBypass;
+
+    private bool RenderVerifyBypassOrChecksOff(VRCPlayerApi local, float now)
+    {
+        bool bypassed = GetBypassReason() != 0;
+        if (!bypassed && IsAnyCheckOn())
+        {
+            if (verifyShowingBypass)
+            {
+                verifyShowingBypass = false;
+                verifyState = -1;
+                verifyGenerationAt = now;
+            }
+            return false;
+        }
+
+        verifyOutfitPending = false;
+        verifyAmberReturning = false;
+        verifyLastGeneration = myGen;
+        verifyGenerationAt = now;
+        if (bypassed)
+        {
+            if (!verifyShowingBypass)
+            {
+                verifyShowingBypass = true;
+                verifyState = 1;
+                verifyStateAt = now;
+                verifyOpenedAt = now - 0.50f;
+                verifyShowWelcome = false;
+                verifyOutfitResult = false;
+                verifyBlendAt = now - 1f;
+            }
+            NotifyCreatorResult(1, -1);
+            RenderVerifyHud(local, now, -1, false, false);
+        }
+        else
+        {
+            verifyShowingBypass = false;
+            verifyState = -1;
+            verifyLastAlpha = 0f;
+            HideVerifyHud();
+            NotifyCreatorResult(4, -1);
+        }
+        return true;
+    }
+
     private void UpdateVerifyHud(VRCPlayerApi local)
     {
-        if (verifyHudText == null || verifyHudPanel == null) return;
         float now = Time.time;
-        // Exempt or system switched off by a creator script: the player passes without a check.
-        // Same quiet path as "checks off" (no HUD, no sound, state reset), but reported as a Pass with avResultBypass.
-        // Exempt wins over the system switch, so switching the system on keeps an exempt player passed.
-        // Every check switched off: there is nothing to verify. Hide the HUD, play no sound and keep
-        // the state machine reset, so "Avatar verified" can never appear for an unchecked avatar.
-        bool bypassed = GetBypassReason() != 0;
-        if (bypassed || !IsAnyCheckOn())
-        {
-            if (verifyHudText.gameObject.activeSelf) verifyHudText.gameObject.SetActive(false);
-            if (verifyHudPanel.activeSelf) verifyHudPanel.SetActive(false);
-            if (verifyCardRoot != null && verifyCardRoot.activeSelf) verifyCardRoot.SetActive(false);
-            verifyLastAlpha = 0f;
-            verifyState = -1;
-            verifyOutfitPending = false;
-            verifyAmberReturning = false;
-            verifyLastGeneration = myGen;
-            verifyGenerationAt = now;   // a check switched back on starts a fresh wait, not an instant "unable"
-            NotifyCreatorResult(bypassed ? 1 : 4, -1);
-            return;
-        }
+        if (RenderVerifyBypassOrChecksOff(local, now)) return;
+        if (verifyHudText == null || verifyHudPanel == null) return;
         bool newGeneration = verifyLastGeneration != myGen;
         if (newGeneration)
         {
@@ -1776,6 +1820,14 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
         }
         if (verifyState >= 1) NotifyCreatorResult(verifyState, i);
         else if (verifyState == 0 && !verifyOutfitPending) NotifyCreatorResult(0, i);
+        // Recheck after callbacks, which can change the effective bypass.
+        if (RenderVerifyBypassOrChecksOff(local, now)) return;
+        RenderVerifyHud(local, now, i, newGeneration, outfitClosing);
+    }
+
+    private void RenderVerifyHud(VRCPlayerApi local, float now, int i, bool newGeneration, bool outfitClosing)
+    {
+        if (verifyHudText == null || verifyHudPanel == null) return;
         float age = now - verifyStateAt;
         if (verifyState == 1 && verifyShowWelcome && age >= 1.5f) verifyWelcomeShown = true;
         float openRaw = Mathf.Clamp01((now - verifyOpenedAt) / 0.50f);
@@ -1788,9 +1840,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
         if (!showBuiltInHud) show = false;   // same state machine and events; only the built-in visuals are skipped
         if (!show)
         {
-            if (verifyHudText.gameObject.activeSelf) verifyHudText.gameObject.SetActive(false);
-            if (verifyHudPanel.activeSelf) verifyHudPanel.SetActive(false);
-            if (verifyCardRoot != null && verifyCardRoot.activeSelf) verifyCardRoot.SetActive(false);
+            HideVerifyHud();
             verifyWidth = 0.43f;
             verifyLastAlpha = 0f;
             verifyLastUnfold = 0f;
@@ -1871,7 +1921,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
             }
         }
 
-        transition = verifyState == 0 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.50f));
+        transition = verifyShowingBypass ? 1f : verifyState == 0 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.50f));
         float glintDuration = verifyState == 1 ? 0.75f : 0.60f;
         glint = verifyState == 0 ? 0f : Mathf.Clamp01((age - 0.03f) / glintDuration);
         if (age > glintDuration + 0.06f) glint = 0f;
@@ -1881,7 +1931,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
         txtClose = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(closeRaw / 0.28f));
         float swapAlpha = 1f;
         useChecking = verifyState == 0;
-        if (verifyState != 0 && !verifyOutfitResult)
+        if (verifyState != 0 && !verifyOutfitResult && !verifyShowingBypass)
         {
             if (age < 0.13f)
             {
@@ -2014,7 +2064,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
             if (verifyCardRoot != null && verifyCardRoot.activeSelf) verifyCardRoot.SetActive(false);
 
             // Approximate glyph advances for the active text so the capsule fits tightly without extra empty space or clipping.
-            string heading = verifyState == 1 ? T(T_Verified) : verifyState == 2 ? T(T_LimitExceeded) : T(T_UnableShort);
+            string heading = verifyState == 1 ? (verifyShowingBypass ? (hudLang == LangTh ? "ผ่าน" : "Passed") : T(T_Verified)) : verifyState == 2 ? T(T_LimitExceeded) : T(T_UnableShort);
             string welcomeName = GetSafeWelcomeName(local.displayName);
             string detailsPlain = verifyState == 1 ? (hudLang == LangHe ? welcomeName + " " + T(T_Welcome) : T(T_Welcome) + welcomeName) : verifyState == 2 ? T(T_ExceedsShort) : T(T_TryAgain);
             bool compactVerified = verifyState == 1 && !verifyShowWelcome;
@@ -2030,7 +2080,7 @@ public class AvatarVerifyScanner : UdonSharpBehaviour
             bool returningFromPass = verifyState == 0 && passReturnAge < 0.32f;
             float passReturnT = Mathf.Clamp01(passReturnAge / 0.32f);
             float passReturnEase = Mathf.SmoothStep(0f, 1f, passReturnT);
-            float widthBlend = verifyState == 0 ? (returningFromPass ? 1f - passReturnEase : 0f) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.32f));
+            float widthBlend = verifyShowingBypass ? 1f : verifyState == 0 ? (returningFromPass ? 1f - passReturnEase : 0f) : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.32f));
             float panelHeight = Mathf.Max(0.02f, Mathf.Lerp(0.168f, 0.14f, widthBlend) * scaleY);
             float panelWidth = Mathf.Lerp(panelHeight, Mathf.Max(panelHeight, Mathf.Lerp(panelHeight, verifyWidth, unfold)), widthBlend);
 
